@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// FLAT
+
+model Flat {
+  id          Int    @id @default(autoincrement())
+  slug        String @unique
+  price       Float
+  description String
+
+  // Relations
+  user           User            @relation(fields: [userId], references: [id])
+  parameters     FlatParameters?
+  location       FlatLocation?
+  favouriteUsers UserFavourite[]
+  images         Image[]
+  facilities     Facility[]
+  Complaint      Complaint[]
+
+  // Foreign keys
+  userId Int
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FlatLocation {
+  id           Int        @id @default(autoincrement())
+  flat         Flat       @relation(fields: [flatId], references: [id])
+  flatId       Int        @unique
+  city         String
+  address      String
+  area         String?
+  metroLine    MetroLine?
+  metroStation String?
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model FlatParameters {
+  id            Int            @id @default(autoincrement())
+  flat          Flat           @relation(fields: [flatId], references: [id])
+  flatId        Int            @unique
+  rooms         Int
+  square        Float
+  livingSquare  Float
+  kitchenSquare Float
+  deposit       Float
+  prepayment    Float
+  utilityBills  Boolean
+  balconyNum    Int
+  liftNum       Int
+  wasteChute    Boolean
+  floor         Int
+  maxFloor      Int
+  toilet        ToiletType
+  renovation    RenovationType
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Image {
+  id        Int      @id @default(autoincrement())
+  url       String
+  filename  String?
+  size      Int?
+  mimetype  String?
+  flatId    Int?
+  flat      Flat?    @relation(fields: [flatId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Facility {
+  id   Int    @id @default(autoincrement())
+  name String
+  Flat Flat[]
+}
+
+// USER
+
+model User {
+  id                    Int                     @id @default(autoincrement())
+  isAdmin               Boolean                 @default(false)
+  email                 String                  @unique
+  phoneNumber           String                  @unique
+  password              String
+  name                  String?
+  surname               String?
+  userType              UserType
+  isVerified            Boolean                 @default(false)
+  verifyToken           String?
+  verifyExpires         DateTime?
+  resetToken            String?
+  resetExpires          DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  flats                 Flat[]
+  favouriteFlats        UserFavourite[]
+  UserFavouriteBlogPost UserFavouriteBlogPost[] @relation(name: "FavouriteBlogPosts")
+
+  Complaint Complaint[]
+  Order     Order[]
+}
+
+model UserFavourite {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  flat      Flat     @relation(fields: [flatId], references: [id])
+  userId    Int
+  flatId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, flatId])
+}
+
+// BLOG
+
+model BlogPost {
+  id                    Int                     @id @default(autoincrement())
+  slug                  String                  @unique
+  title                 String
+  content               String
+  section               String
+  timeToRead            String
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  UserFavouriteBlogPost UserFavouriteBlogPost[]
+}
+
+model UserFavouriteBlogPost {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], name: "FavouriteBlogPosts")
+  post      BlogPost @relation(fields: [postId], references: [id])
+  userId    Int
+  postId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+// COMPLAINT
+
+model Complaint {
+  id          Int      @id @default(autoincrement())
+  description String
+  isActive    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  flat Flat @relation(fields: [flatId], references: [id])
+
+  // Foreign keys
+  userId Int
+  flatId Int
+
+  @@unique([userId, flatId])
+}
+
+// SERVICE
+model Service {
+  id          Int         @id @default(autoincrement())
+  type        ServiceType
+  name        String
+  description String
+  price       Float?
+  priceType   PriceType
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orders      Order[]
+}
+
+// ORDER
+model Order {
+  id         Int         @id @default(autoincrement())
+  status     OrderStatus @default(PENDING)
+  totalPrice Float
+  details    Json
+  address    String
+  date       DateTime
+  notes      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id])
+  service Service @relation(fields: [serviceId], references: [id])
+
+  // Foreign keys
+  userId    Int
+  serviceId Int
+}
+
+// enum's
+
+enum MetroLine {
+  red
+  green
+  blue
+}
+
+enum UserType {
+  owner
+  agent
+}
+
+enum ToiletType {
+  join
+  split
+}
+
+enum RenovationType {
+  without
+  euro
+  designer
+  cosmetic
+}
+
+enum ServiceType {
+  cleaning
+  handyman
+  moving
+}
+
+enum PriceType {
+  PER_HOUR
+  PER_SQUARE
+  FIXED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
